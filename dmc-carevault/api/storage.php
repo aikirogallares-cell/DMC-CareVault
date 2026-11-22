@@ -732,7 +732,7 @@ function save_bills(PDO $pdo, array $b, bool $isNew, array $user): void {
         if ($paymentMethod === '') {
             $paymentMethod = 'Cash';
         }
-        if (!in_array($paymentMethod, ['Cash', 'GCash', 'Maya', 'Bank transfer'], true)) {
+        if (!in_array($paymentMethod, ['Cash', 'GCash', 'Maya', ], true)) {
             throw new UserError('Choose a valid payment method.');
         }
         if ($paymentMethod !== 'Cash') {

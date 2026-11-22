@@ -254,10 +254,9 @@ class BillingService {
         return null;
     }
 
-    // ----- Payment (cash only) -----
-
-    // Takes the cash, applies the discount, and marks the bill as paid. No stock is changed.
-    markPaid(billId, cashReceived, discount) {
+    // payment: { method, cashReceived } for cash, or { method, reference, amountPaid, verified } for electronic payments.
+    // Takes the payment, applies the discount, and marks the bill as paid. No stock is changed.
+    markPaid(billId, payment, discount) {
         permissionService.requirePermission("billing.collect");
 
         const bills = storageService.loadList("bills");
@@ -277,13 +276,44 @@ class BillingService {
         const discountAmount = this.calculateDiscount(subtotal, discountChoice.type);
         const total = subtotal - discountAmount;
 
-        const cashError = validator.checkWholeNumber("Cash received", cashReceived);
-        if (cashError !== "") {
-            throw new Error(cashError);
+        const choice = payment || { method: "Cash", cashReceived: "" };
+        const method = choice.method || "Cash";
+        const validMethods = ["Cash", "GCash", "Maya"];
+        if (validMethods.indexOf(method) === -1) {
+            throw new Error("Choose a valid payment method.");
         }
-        const cash = Number(cashReceived);
-        if (cash < total) {
-            throw new Error("Cash received (₱" + cash + ") is less than the total (₱" + total + ").");
+
+        let cashReceived = null;
+        let change = null;
+        let reference = "";
+
+        if (method === "Cash") {
+            // Only cash payments have cash received and change.
+            const cashError = validator.checkWholeNumber("Cash received", choice.cashReceived);
+            if (cashError !== "") {
+                throw new Error(cashError);
+            }
+            cashReceived = Number(choice.cashReceived);
+            if (cashReceived < total) {
+                throw new Error("Cash received (₱" + cashReceived + ") is less than the total (₱" + total + ").");
+            }
+            change = cashReceived - total;
+        } else {
+            // GCash, Maya and bank transfer: reference number, exact amount, and the checked box.
+            reference = String(choice.reference || "").trim().toUpperCase();
+            if (!/^[A-Z0-9-]{6,30}$/.test(reference)) {
+                throw new Error("Type the " + method + " reference number (6 to 30 letters or numbers).");
+            }
+
+            const amountText = String(choice.amountPaid || "").trim();
+            const amount = Number(amountText);
+            if (amountText === "" || !Number.isInteger(amount) || amount !== total) {
+                throw new Error("The amount paid must equal the total (₱" + total + ").");
+            }
+
+            if (choice.verified !== true) {
+                throw new Error("Check the payment in the clinic's app and tick the box before confirming.");
+            }
         }
 
         bill.subtotal = subtotal;
@@ -292,16 +322,18 @@ class BillingService {
         bill.discountAmount = discountAmount;
         bill.total = total;
         bill.status = "Paid";
-        bill.paymentMethod = "Cash";
-        bill.cashReceived = cash;
-        bill.change = cash - total;
+        bill.paymentMethod = method;
+        bill.paymentReference = reference;
+        bill.cashReceived = cashReceived;
+        bill.change = change;
         bill.paidDate = dateHelper.getTodayString();
         bill.paidAt = new Date().toISOString();
         bill.paidBy = authService.getCurrentUser().username;
         storageService.saveList("bills", bills);
 
-        auditLogService.recordAction("Bill paid (cash)", bill.id + " total " + total +
-            (discountAmount > 0 ? " (" + discountChoice.type + " discount " + discountAmount + ")" : ""));
+        auditLogService.recordAction("Bill paid (" + method + ")", bill.id + " total " + total +
+            (discountAmount > 0 ? " (" + discountChoice.type + " discount " + discountAmount + ")" : "") +
+            (reference !== "" ? " ref " + reference : ""));
         return bill;
     }
 

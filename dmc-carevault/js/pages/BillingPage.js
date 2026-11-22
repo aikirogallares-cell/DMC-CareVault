@@ -336,7 +336,7 @@ class BillingPage {
         html += '<h4 style="color:var(--g);margin:0 0 10px">Payment</h4>';
         html += '<div style="max-width:450px"><label for="paymentMethod">Payment method *</label>';
         html += '<select id="paymentMethod"><option value="Cash">Cash</option><option value="GCash">GCash</option>';
-        html += '<option value="Maya">Maya</option><option value="Bank transfer">Bank transfer</option></select></div>';
+        html += '<option value="Maya">Maya</option></select></div>';
 
         // Cash only
         html += '<div id="cashBox" style="max-width:450px;margin-top:12px">';

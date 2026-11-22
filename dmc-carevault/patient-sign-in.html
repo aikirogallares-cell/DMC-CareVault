@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Patient Sign-in - DMC CareVault</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/theme.css">
+</head>
+<body class="auth-page">
+    <div class="auth-wrap">
+        <a class="auth-back" href="clinichomepage.html">← Back to home</a>
+
+        <main class="auth-card">
+            <div class="auth-logo">DMC</div>
+            <h1>Patient sign-in</h1>
+            <p class="auth-sub">Dumaual Medical Clinic</p>
+
+            <div class="fg">
+                <label for="usernameInput">Username</label>
+                <input id="usernameInput" autocomplete="username" autofocus>
+            </div>
+            <div class="fg">
+                <label for="passwordInput">Password</label>
+                <div class="pw">
+                    <input id="passwordInput" type="password" autocomplete="current-password">
+                    <button type="button" id="togglePassword">Show</button>
+                </div>
+            </div>
+            <div class="err" id="signInError" role="alert"></div>
+            <button class="btn auth-submit" id="signInButton">Sign in</button>
+
+            <p class="auth-switch">New patient? <a href="patient-register.html">Create an account</a></p>
+        </main>
+    </div>
+
+    <script>
+        const usernameBox = document.getElementById("usernameInput");
+        const passwordBox = document.getElementById("passwordInput");
+        const errorBox = document.getElementById("signInError");
+        const signInButton = document.getElementById("signInButton");
+        const toggleButton = document.getElementById("togglePassword");
+
+        toggleButton.addEventListener("click", function () {
+            const showing = passwordBox.type === "text";
+            passwordBox.type = showing ? "password" : "text";
+            toggleButton.textContent = showing ? "Show" : "Hide";
+        });
+
+        async function signIn() {
+            errorBox.textContent = "";
+            const username = usernameBox.value.trim();
+            const password = passwordBox.value;
+
+            if (username === "" || password === "") {
+                errorBox.textContent = "Please enter your username and password.";
+                return;
+            }
+
+            signInButton.disabled = true;
+            signInButton.textContent = "Signing in...";
+
+            try {
+                const response = await fetch("api/sign-in.php", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username: username, password: password, expectedArea: "patient" })
+                });
+
+                const text = await response.text();
+                let reply;
+                try {
+                    reply = JSON.parse(text);
+                } catch (error) {
+                    const cleaned = text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+                    throw new Error("Server said: " + (cleaned.slice(0, 300) || "(empty reply, HTTP " + response.status + ")"));
+                }
+
+                if (!response.ok || reply.success === false) {
+                    throw new Error(reply.message || "Sign-in failed.");
+                }
+                window.location.href = reply.redirect;
+            } catch (error) {
+                passwordBox.value = "";
+                errorBox.textContent = error.message;
+                signInButton.disabled = false;
+                signInButton.textContent = "Sign in";
+            }
+        }
+
+        signInButton.addEventListener("click", signIn);
+        usernameBox.addEventListener("keydown", function (event) { if (event.key === "Enter") { signIn(); } });
+        passwordBox.addEventListener("keydown", function (event) { if (event.key === "Enter") { signIn(); } });
+    </script>
+</body>
+</html>

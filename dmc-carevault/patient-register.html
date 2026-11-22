@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Create Patient Account - DMC CareVault</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/theme.css">
+    <style>
+        .auth-card.wide { max-width: 640px; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+        .form-grid .full { grid-column: 1 / -1; }
+        .note { color: var(--tx2); font-size: 12px; margin: 10px 0 0; text-align: center; }
+        .hidden { display: none !important; }
+        .auth-card .btn { width: 100%; padding: 12px; margin-top: 6px; }
+        @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body class="auth-page">
+    <div class="auth-wrap">
+        <a class="auth-back" href="patient-sign-in.html">← Back to patient sign-in</a>
+
+        <main class="auth-card wide">
+            <div class="auth-logo">DMC</div>
+            <h1>Create a patient account</h1>
+            <p class="auth-sub">Dumaual Medical Clinic</p>
+
+            <div class="form-grid">
+                <div class="fg full">
+                    <label for="regFullName">Full name</label>
+                    <input id="regFullName" autocomplete="name">
+                </div>
+                <div class="fg">
+                    <label for="regBirthDate">Date of birth</label>
+                    <input id="regBirthDate" type="date">
+                </div>
+                <div class="fg">
+                    <label for="regGender">Gender</label>
+                    <select id="regGender">
+                        <option value="">Choose...</option>
+                        <option>Male</option>
+                        <option>Female</option>
+                    </select>
+                </div>
+                <div class="fg">
+                    <label for="regContact">Contact number</label>
+                    <input id="regContact" inputmode="numeric" maxlength="11" placeholder="09171234567">
+                </div>
+                <div class="fg">
+                    <label for="regEmail">Email (optional)</label>
+                    <input id="regEmail" type="email">
+                </div>
+                <div class="fg">
+                    <label for="regUsername">Username</label>
+                    <input id="regUsername" autocomplete="username">
+                </div>
+                <div class="fg">
+                    <label for="regPassword">Password (8+ characters)</label>
+                    <input id="regPassword" type="password" autocomplete="new-password">
+                </div>
+                <div class="fg full">
+                    <label for="regAddress">Address</label>
+                    <input id="regAddress" autocomplete="street-address">
+                </div>
+            </div>
+
+            <!-- Shown automatically for patients 18 or younger -->
+            <div id="guardianBox" class="hidden">
+                <p id="guardianNote" style="font-weight:600;color:var(--gd);margin:0 0 10px"></p>
+                <div class="form-grid">
+                    <div class="fg full">
+                        <label for="regGuardianName">Parent or guardian full name</label>
+                        <input id="regGuardianName" autocomplete="off">
+                    </div>
+                    <div class="fg">
+                        <label for="regGuardianRelationship">Relationship</label>
+                        <select id="regGuardianRelationship">
+                            <option value="">Choose...</option>
+                            <option>Parent</option>
+                            <option>Guardian</option>
+                            <option>Grandparent</option>
+                            <option>Sibling</option>
+                            <option>Relative</option>
+                        </select>
+                    </div>
+                    <div class="fg">
+                        <label for="regGuardianContact">Guardian contact number</label>
+                        <input id="regGuardianContact" placeholder="09171234567" inputmode="numeric" maxlength="11">
+                    </div>
+                </div>
+            </div>
+
+            <div class="err" id="registerError" role="alert"></div>
+            <button class="btn" id="registerButton">Create account</button>
+            <p class="auth-switch">Already registered? <a href="patient-sign-in.html">Sign in</a></p>
+            <p class="note">The clinic will check your application before you can sign in.</p>
+        </main>
+    </div>
+
+    <script>
+        // The guardian rule. Change 18 to 17 if only under-18s need a guardian.
+        const GUARDIAN_AGE_LIMIT = 18;
+
+        function todayText() {
+            const now = new Date();
+            const month = String(now.getMonth() + 1).padStart(2, "0");
+            const day = String(now.getDate()).padStart(2, "0");
+            return now.getFullYear() + "-" + month + "-" + day;
+        }
+
+        function ageFromBirth(text) {
+            if (!text) { return null; }
+            const birth = new Date(text + "T00:00:00");
+            const now = new Date();
+            let age = now.getFullYear() - birth.getFullYear();
+            const monthDiff = now.getMonth() - birth.getMonth();
+            if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < birth.getDate())) {
+                age = age - 1;
+            }
+            return age;
+        }
+
+        function updateGuardianFields() {
+            const age = ageFromBirth(document.getElementById("regBirthDate").value);
+            const needed = age !== null && age >= 0 && age <= GUARDIAN_AGE_LIMIT;
+            document.getElementById("guardianBox").classList.toggle("hidden", !needed);
+            document.getElementById("guardianNote").textContent = needed
+                ? "This patient is " + age + " year(s) old, so a parent or guardian is required."
+                : "";
+        }
+
+        function fieldValue(id) {
+            const element = document.getElementById(id);
+            if (element === null) {
+                throw new Error("The form is missing the field '" + id + "'.");
+            }
+            return element.value.trim();
+        }
+
+        async function postJson(url, body) {
+            const response = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body)
+            });
+            const text = await response.text();
+            let reply;
+            try {
+                reply = JSON.parse(text);
+            } catch (error) {
+                const cleaned = text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+                throw new Error("Server said: " + (cleaned.slice(0, 300) || "(empty reply, HTTP " + response.status + ")"));
+            }
+            if (!response.ok || reply.success === false) {
+                throw new Error(reply.message || "Something went wrong. Please try again.");
+            }
+            return reply;
+        }
+
+        async function registerPatient() {
+            const errorBox = document.getElementById("registerError");
+            const button = document.getElementById("registerButton");
+            errorBox.style.color = "";
+            errorBox.textContent = "";
+
+            try {
+                const birthDate = fieldValue("regBirthDate");
+                if (birthDate === "") {
+                    throw new Error("Date of birth is required.");
+                }
+                if (birthDate > todayText()) {
+                    throw new Error("Date of birth cannot be in the future.");
+                }
+
+                const password = document.getElementById("regPassword").value;
+                if (password.length < 8) {
+                    throw new Error("Password must be at least 8 characters.");
+                }
+
+                const body = {
+                    fullName: fieldValue("regFullName"),
+                    birthDate: birthDate,
+                    gender: fieldValue("regGender"),
+                    contactNumber: fieldValue("regContact"),
+                    email: fieldValue("regEmail"),
+                    username: fieldValue("regUsername"),
+                    password: password,
+                    guardianName: fieldValue("regGuardianName"),
+                    guardianContact: fieldValue("regGuardianContact"),
+                    guardianRelationship: fieldValue("regGuardianRelationship"),
+                    address: fieldValue("regAddress")
+                };
+
+                button.disabled = true;
+                button.textContent = "Creating account...";
+
+                const reply = await postJson("patient/apipatient/account.php?action=register", body);
+                errorBox.style.color = "var(--g)";
+                errorBox.textContent = reply.message || "Account created. Wait for the clinic to approve it.";
+                button.textContent = "Account created";
+            } catch (error) {
+                errorBox.style.color = "";
+                errorBox.textContent = error.message;
+                button.disabled = false;
+                button.textContent = "Create account";
+            }
+        }
+
+        document.getElementById("regBirthDate").max = todayText();
+        document.getElementById("regBirthDate").addEventListener("input", updateGuardianFields);
+        document.getElementById("regBirthDate").addEventListener("change", updateGuardianFields);
+        document.getElementById("registerButton").addEventListener("click", registerPatient);
+        updateGuardianFields();
+    </script>
+</body>
+</html>

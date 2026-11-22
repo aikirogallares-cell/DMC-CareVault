@@ -299,8 +299,7 @@ class MedicalRecordService {
             this.buildSection("Consultations", this.buildConsultationsHtml(patientId)) +
             this.buildSection("Visits and check-ups", this.buildVisitsHtml(patientId)) +
             this.buildSection("Test results (blood, urine, X-ray and others)", this.buildTestResultsHtml(patientId)) +
-            this.buildSection("All prescriptions", this.buildPrescriptionsHtml(patientId)) +
-            this.buildSection("Archived prescriptions (restored from paper)", this.buildArchivedHtml(patientId));
+            this.buildSection("All prescriptions", this.buildPrescriptionsHtml(patientId));
     }
 }
 
